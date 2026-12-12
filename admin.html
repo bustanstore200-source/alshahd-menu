@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة مطعم الشهد</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{background:#111;color:white;font-family:Arial;margin:0;padding:18px}
+h1,h2{color:#d4af37;text-align:center}
+main{max-width:850px;margin:auto}
+input,textarea,select,button{font:inherit;padding:12px;border-radius:8px;width:100%;margin:6px 0;border:1px solid #555}
+input,textarea,select{background:#292929;color:white}
+button{background:#d4af37;color:#111;font-weight:bold;border:0;cursor:pointer}
+.item{background:#222;padding:15px;margin:12px 0;border-radius:12px;border:1px solid #444}
+.danger{background:#a51d24;color:white}
+#status{padding:10px;color:#e5c76b}
+label{display:block;margin-top:8px}
+input[type=checkbox]{width:auto}
+img{max-width:120px;border-radius:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>مطعم الشهد</h1>
+<h2>لوحة الإدارة</h2>
+<div id="status"></div>
+<section id="login">
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button onclick="signIn()">تسجيل الدخول</button>
+</section>
+<section id="dashboard" hidden>
+<button onclick="signOut()">تسجيل الخروج</button>
+<button onclick="addItem()">إضافة صنف جديد</button>
+<input id="search" placeholder="ابحث عن صنف" oninput="render()">
+<div id="items"></div>
+</section>
+</main>
+<script>
+const db=supabase.createClient(
+'https://knimihkibvtgfugpthhb.supabase.co',
+'sb_publishable_1dlXQ8myPXKNObT-_JOpPA_hNlaI1FN'
+);
+const owner='90366e1c-774c-408a-9321-53f7e6fcf08d';
+const bucket='Alshahd Restaurant';
+const el=id=>document.getElementById(id);
+let items=[];
+function message(t){el('status').textContent=t}
+async function signIn(){
+const {error}=await db.auth.signInWithPassword({
+email:el('email').value.trim(),
+password:el('password').value
+});
+if(error)return message(error.message);
+el('password').value='';
+await check();
+}
+async function signOut(){
+await db.auth.signOut();
+await check();
+}
+async function check(){
+const {data}=await db.auth.getSession();
+const user=data.session?.user;
+const allowed=user?.id===owner;
+el('login').hidden=allowed;
+el('dashboard').hidden=!allowed;
+if(allowed){message('مرحباً بك في لوحة الإدارة');await load()}
+else if(user){await db.auth.signOut();message('غير مصرح بالدخول')}
+}
+async function load(){
+const {data,error}=await db.from('menu_items').select('*').order('sort_order');
+if(error)return message(error.message);
+items=data||[];
+render();
+}
+function field(parent,label,value,type='text'){
+const l=document.createElement('label');
+l.textContent=label;
+const input=document.createElement('input');
+input.type=type;
+input.value=value??'';
+l.append(input);
+parent.append(l);
+return input;
+}
+function button(parent,text,fn,cls=''){
+const b=document.createElement('button');
+b.textContent=text;
+b.className=cls;
+b.onclick=fn;
+parent.append(b);
+return b;
+}
+function render(){
+const list=el('items');
+list.replaceChildren();
+const q=el('search').value.trim();
+items.filter(x=>!q||(x.name||'').includes(q)).forEach(draw);
+}
+function draw(x){
+const card=document.createElement('div');
+card.className='item';
+const title=document.createElement('h3');
+title.textContent=x.name||'صنف جديد';
+card.append(title);
+const name=field(card,'اسم الصنف',x.name);
+const category=field(card,'القسم',x.category);
+const price=field(card,'السعر بالدينار',x.price,'number');
+price.min=0;
+price.step='0.01';
+const desc=field(card,'الوصف',x.description);
+const order=field(card,'الترتيب',x.sort_order??0,'number');
+const url=field(card,'رابط الصورة',x.image_url,'url');
+const photo=field(card,'رفع صورة من الهاتف','','file');
+photo.accept='image/jpeg,image/png,image/webp';
+const available=field(card,'متوفر للزبائن','','checkbox');
+available.checked=x.available!==false;
+const save=button(card,'حفظ التعديلات',async()=>{
+if(!name.value.trim()||!category.value.trim()||price.value===''||!Number.isFinite(Number(price.value))||Number(price.value)<0)
+return message('تأكد من الاسم والقسم والسعر');
+save.disabled=true;
+try{
+let image=url.value.trim();
+const file=photo.files[0];
+if(file){
+if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5000000)
+throw new Error('اختر صورة JPG أو PNG أو WEBP أقل من 5 MB');
+const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
+const path=crypto.randomUUID()+'.'+ext;
+const {error}=await db.storage.from(bucket).upload(path,file);
+if(error)throw error;
+image=db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+const values={
+name:name.value.trim(),
+category:category.value.trim(),
+price:Number(price.value),
+description:desc.value,
+image_url:image,
+available:available.checked,
+sort_order:Math.trunc(Number(order.value)||0)
+};
+const result=x.id==null
+?await db.from('menu_items').insert(values).select('id')
+:await db.from('menu_items').update(values).eq('id',x.id).select('id');
+if(result.error)throw result.error;
+if(!result.data?.length)throw new Error('لم يتم الحفظ، تحقق من الصلاحيات');
+await load();
+message('تم حفظ التعديلات بنجاح');
+}catch(e){message(e.message)}
+finally{save.disabled=false}
+});
+button(card,'حذف الصنف',async()=>{
+if(!confirm('هل تريد حذف هذا الصنف؟'))return;
+if(x.id==null){card.remove();return}
+const {data,error}=await db.from('menu_items').delete().eq('id',x.id).select('id');
+if(error)return message(error.message);
+if(!data?.length)return message('لم يتم الحذف، تحقق من الصلاحيات');
+await load();
+message('تم حذف الصنف');
+},'danger');
+el('items').append(card);
+}
+function addItem(){
+el('search').value='';
+render();
+draw({name:'',category:'',price:'',available:true});
+el('items').lastElementChild.scrollIntoView();
+}
+check();
+</script>
+</body>
+</html>
