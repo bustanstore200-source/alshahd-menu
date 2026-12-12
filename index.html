@@ -1,108 +1,293 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>مطعم الشهد</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مطعم الشهد | المنيو الإلكتروني</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#111;color:white;font-family:Arial,sans-serif}
-header{text-align:center;padding:30px 15px;background:#202020;border-bottom:3px solid #d4af37}
-h1,h2{color:#d4af37}
-input{padding:14px;width:95%;max-width:500px;border:0;border-radius:10px;font-size:16px}
-nav{display:flex;gap:8px;overflow:auto;padding:12px;background:#111;position:sticky;top:0}
-button{background:#a51c24;color:white;border:0;padding:12px;border-radius:8px;white-space:nowrap}
-main{padding:15px;max-width:900px;margin:auto}
-.item{background:#222;border:1px solid #333;border-radius:12px;padding:15px;margin:10px 0;display:flex;align-items:center;gap:12px}
-.item img{width:85px;height:85px;object-fit:cover;border-radius:8px}
-.info{flex:1}
-.price{color:#e8c45d;font-weight:bold}
-footer{text-align:center;padding:30px}
-a{color:#d4af37}
+body{margin:0;background:#101010;color:#fff;font-family:Tahoma,Arial,sans-serif;padding-bottom:100px}
+header{text-align:center;padding:35px 15px;background:#191919;border-bottom:3px solid #d4af37}
+h1{color:#d4af37;font-size:36px;margin:8px}
+h2{color:#d4af37}
+p{line-height:1.7}
+.subtitle{color:#ddd}
+input,select,textarea{width:100%;padding:14px;border:1px solid #555;border-radius:10px;background:#222;color:white;font-size:16px;margin:6px 0}
+.search{max-width:650px;margin:12px auto}
+nav{display:flex;gap:8px;overflow:auto;padding:12px;background:#101010;position:sticky;top:0;z-index:5}
+button{border:0;border-radius:9px;background:#a51c24;color:white;padding:12px;font-size:15px;cursor:pointer}
+nav button{white-space:nowrap;background:#292929}
+nav button.active{background:#d4af37;color:#111}
+main{max-width:1100px;margin:auto;padding:15px}
+.items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.item{background:#1c1c1c;border:1px solid #333;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.item img{width:100%;height:150px;object-fit:cover}
+.info{padding:12px;flex:1;display:flex;flex-direction:column}
+.info h3{font-size:16px;margin:4px 0 10px}
+.desc{color:#aaa;font-size:12px}
+.price{color:#e9c65b;font-size:19px;font-weight:bold;margin:12px 0}
+.add{width:100%;margin-top:auto}
+.cartbar{position:fixed;bottom:0;left:0;right:0;background:#171717;border-top:1px solid #d4af37;padding:14px;z-index:10}
+.cartbar button{width:100%;background:#d4af37;color:#111;font-weight:bold}
+#cart{display:none;position:fixed;inset:0;background:#141414;z-index:20;overflow:auto;padding:20px}
+.cartrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #444;padding:14px 0}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{padding:8px 12px}
+.total{font-size:23px;color:#d4af37;margin:20px 0}
+.whatsapp{background:#187c43;width:100%;padding:17px}
+.close{background:#444}
+footer{text-align:center;color:#aaa;padding:25px;font-size:13px}
+@media(min-width:700px){.items{grid-template-columns:repeat(4,minmax(0,1fr))}.item img{height:190px}}
 </style>
 </head>
 <body>
+
 <header>
+<div style="color:#d4af37;font-size:13px">AL SHAHD RESTAURANT</div>
 <h1>مطعم الشهد</h1>
-<p>للمشويات والوجبات</p>
-<p>الطعم الأصلي</p>
-<input id="search" placeholder="ابحث عن وجبتك المفضلة">
+<div class="subtitle">للمشويات والوجبات</div>
+<p>الطعم الأصلي • أوجلة</p>
+<div>من 11 صباحاً إلى 1:30 ليلاً</div>
+<div class="search">
+<input id="search" placeholder="ابحث عن وجبتك المفضلة...">
+</div>
 </header>
+
 <nav id="categories"></nav>
 <main id="menu">جاري تحميل المنيو...</main>
+
 <footer>
-<p>من 11 صباحاً إلى 1:30 ليلاً</p>
-<a href="tel:0934215292">اتصل بنا: 0934215292</a>
+مطعم الشهد للمشويات والوجبات<br>
+أوجلة - الطريق العام - بجانب مسجد القدس<br>
+0934215292
 </footer>
+
+<div class="cartbar">
+<button id="cartButton">عرض سلة الطلبات • 0 د.ل</button>
+</div>
+
+<section id="cart">
+<button class="close" id="closeCart">رجوع إلى المنيو</button>
+<h2>طلبك من مطعم الشهد</h2>
+<div id="cartItems"></div>
+<div class="total" id="total"></div>
+
+<input id="customer" placeholder="اسم الزبون">
+<input id="phone" type="tel" placeholder="رقم الهاتف">
+
+<select id="delivery">
+<option value="استلام من المطعم">استلام من المطعم</option>
+<option value="توصيل">توصيل</option>
+</select>
+
+<input id="address" placeholder="عنوان التوصيل" hidden>
+<textarea id="notes" placeholder="ملاحظات أو إضافات على الطلب"></textarea>
+
+<p style="color:#aaa;font-size:13px">
+سعر التوصيل والإضافات الخاصة يتم تأكيده مع المطعم.
+</p>
+
+<button class="whatsapp" id="sendOrder">إرسال الطلب عبر واتساب</button>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const url='https://knimihkibvtgfugpthhb.supabase.co';
-const key='sb_publishable_1dlXQ8myPXKNObT-_JOpPA_hNlaI1FN';
+const db=supabase.createClient(
+'https://knimihkibvtgfugpthhb.supabase.co',
+'sb_publishable_1dlXQ8myPXKNObT-_JOpPA_hNlaI1FN'
+);
+
+const $=id=>document.getElementById(id);
 let items=[];
-let selected='';
-const menu=document.getElementById('menu');
-const search=document.getElementById('search');
-function render(){
-menu.replaceChildren();
-const list=items.filter(i=>
-(!selected||i.category===selected)&&
-i.name.includes(search.value.trim()));
-if(!list.length){
-menu.textContent='لا توجد أصناف';
-return;
+let basket=new Map();
+let selected='الكل';
+
+function money(n){
+return Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+' د.ل';
 }
-for(const category of [...new Set(list.map(i=>i.category))]){
-const h=document.createElement('h2');
-h.textContent=category;
-menu.append(h);
-for(const i of list.filter(x=>x.category===category)){
-const card=document.createElement('div');
-card.className='item';
-if(i.image_url){
-const img=document.createElement('img');
-img.src=i.image_url;
-img.alt=i.name;
-img.loading='lazy';
-card.append(img);
+
+function el(tag,cls,text){
+const e=document.createElement(tag);
+if(cls)e.className=cls;
+if(text!==undefined)e.textContent=text;
+return e;
 }
-const info=document.createElement('div');
-info.className='info';
-const name=document.createElement('strong');
-name.textContent=i.name;
-info.append(name);
-if(i.description){
-const p=document.createElement('p');
-p.textContent=i.description;
-info.append(p);
-}
-const price=document.createElement('span');
-price.className='price';
-price.textContent=i.price+' د.ل';
-card.append(info,price);
-menu.append(card);
-}
-}
-}
+
 async function load(){
 try{
-const response=await fetch(url+'/rest/v1/menu_items?select=*&available=eq.true&order=sort_order.asc',{
-headers:{apikey:key}
-});
-if(!response.ok)throw new Error('Connection failed');
-items=await response.json();
-const nav=document.getElementById('categories');
-for(const c of ['',...new Set(items.map(i=>i.category))]){
-const b=document.createElement('button');
-b.textContent=c||'الكل';
-b.onclick=()=>{selected=c;render()};
-nav.append(b);
-}
-render();
+const {data,error}=await db.from('menu_items')
+.select('*')
+.eq('available',true)
+.order('sort_order',{ascending:true})
+.order('id',{ascending:true});
+if(error)throw error;
+items=data||[];
+renderCategories();
+renderMenu();
 }catch(e){
-menu.textContent='تعذر تحميل المنيو. يرجى المحاولة لاحقاً.';
+$('menu').textContent='تعذر تحميل المنيو. يرجى تحديث الصفحة.';
 }
 }
-search.addEventListener('input',render);
+
+function renderCategories(){
+$('categories').replaceChildren();
+const cats=['الكل',...new Set(items.map(x=>x.category))];
+cats.forEach(c=>{
+const b=el('button',c===selected?'active':'',c);
+b.onclick=()=>{
+selected=c;
+renderCategories();
+renderMenu();
+};
+$('categories').append(b);
+});
+}
+
+function renderMenu(){
+const root=$('menu');
+root.replaceChildren();
+const q=$('search').value.trim().toLowerCase();
+const filtered=items.filter(x=>
+(selected==='الكل'||x.category===selected)&&
+String(x.name).toLowerCase().includes(q)
+);
+
+if(!filtered.length){
+root.textContent='لا توجد أصناف مطابقة.';
+return;
+}
+
+const cats=[...new Set(filtered.map(x=>x.category))];
+cats.forEach(c=>{
+root.append(el('h2','',c));
+const grid=el('div','items');
+
+filtered.filter(x=>x.category===c).forEach(x=>{
+const card=el('article','item');
+
+if(x.image_url){
+const img=document.createElement('img');
+img.src=x.image_url;
+img.alt=x.name;
+img.loading='lazy';
+img.onerror=()=>img.remove();
+card.append(img);
+}
+
+const info=el('div','info');
+info.append(el('h3','',x.name));
+
+if(x.description)
+info.append(el('div','desc',x.description));
+
+info.append(el('div','price',money(x.price)));
+
+const b=el('button','add','+ إضافة للطلب');
+b.onclick=()=>{
+const old=basket.get(x.id);
+basket.set(x.id,{item:x,qty:old?old.qty+1:1});
+updateCart();
+};
+info.append(b);
+card.append(info);
+grid.append(card);
+});
+
+root.append(grid);
+});
+}
+
+function updateCart(){
+let total=0,count=0;
+$('cartItems').replaceChildren();
+
+basket.forEach(({item,qty},id)=>{
+total+=Number(item.price)*qty;
+count+=qty;
+
+const row=el('div','cartrow');
+const detail=el('div');
+detail.append(el('div','',item.name));
+detail.append(el('div','price',money(item.price*qty)));
+
+const controls=el('div','qty');
+const plus=el('button','','+');
+const minus=el('button','','−');
+
+plus.onclick=()=>{
+basket.get(id).qty++;
+updateCart();
+};
+
+minus.onclick=()=>{
+basket.get(id).qty--;
+if(basket.get(id).qty<=0)basket.delete(id);
+updateCart();
+};
+
+controls.append(plus,el('span','',qty),minus);
+row.append(detail,controls);
+$('cartItems').append(row);
+});
+
+if(!count)
+$('cartItems').textContent='السلة فارغة';
+
+$('total').textContent='الإجمالي: '+money(total);
+$('cartButton').textContent='السلة ('+count+') • '+money(total);
+}
+
+$('search').oninput=renderMenu;
+$('cartButton').onclick=()=>{
+$('cart').style.display='block';
+document.body.style.overflow='hidden';
+};
+$('closeCart').onclick=()=>{
+$('cart').style.display='none';
+document.body.style.overflow='';
+};
+
+$('delivery').onchange=()=>{
+$('address').hidden=$('delivery').value!=='توصيل';
+};
+
+$('sendOrder').onclick=()=>{
+if(!basket.size)return alert('أضف أصنافاً إلى السلة أولاً');
+
+const name=$('customer').value.trim();
+const phone=$('phone').value.trim();
+const delivery=$('delivery').value;
+const address=$('address').value.trim();
+
+if(!name||!phone)
+return alert('يرجى إدخال الاسم ورقم الهاتف');
+
+if(delivery==='توصيل'&&!address)
+return alert('يرجى كتابة عنوان التوصيل');
+
+let total=0;
+let msg='طلب جديد - مطعم الشهد\n\n';
+
+basket.forEach(({item,qty})=>{
+const price=Number(item.price)*qty;
+total+=price;
+msg+=qty+' × '+item.name+' = '+money(price)+'\n';
+});
+
+msg+='\nإجمالي الأصناف: '+money(total);
+msg+='\nالاسم: '+name;
+msg+='\nالهاتف: '+phone;
+msg+='\nنوع الطلب: '+delivery;
+if(delivery==='توصيل')msg+='\nالعنوان: '+address;
+msg+='\nملاحظات: '+$('notes').value;
+msg+='\nيرجى تأكيد الطلب والسعر النهائي.';
+
+window.location.href='https://wa.me/218934215292?text='+encodeURIComponent(msg);
+};
+
 load();
+updateCart();
 </script>
 </body>
 </html>
