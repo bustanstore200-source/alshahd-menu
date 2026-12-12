@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مطعم الشهد</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:30px 15px;background:#202020;border-bottom:3px solid #d4af37}
+h1,h2{color:#d4af37}
+input{padding:14px;width:95%;max-width:500px;border:0;border-radius:10px;font-size:16px}
+nav{display:flex;gap:8px;overflow:auto;padding:12px;background:#111;position:sticky;top:0}
+button{background:#a51c24;color:white;border:0;padding:12px;border-radius:8px;white-space:nowrap}
+main{padding:15px;max-width:900px;margin:auto}
+.item{background:#222;border:1px solid #333;border-radius:12px;padding:15px;margin:10px 0;display:flex;align-items:center;gap:12px}
+.item img{width:85px;height:85px;object-fit:cover;border-radius:8px}
+.info{flex:1}
+.price{color:#e8c45d;font-weight:bold}
+footer{text-align:center;padding:30px}
+a{color:#d4af37}
+</style>
+</head>
+<body>
+<header>
+<h1>مطعم الشهد</h1>
+<p>للمشويات والوجبات</p>
+<p>الطعم الأصلي</p>
+<input id="search" placeholder="ابحث عن وجبتك المفضلة">
+</header>
+<nav id="categories"></nav>
+<main id="menu">جاري تحميل المنيو...</main>
+<footer>
+<p>من 11 صباحاً إلى 1:30 ليلاً</p>
+<a href="tel:0934215292">اتصل بنا: 0934215292</a>
+</footer>
+<script>
+const url='https://knimihkibvtgfugpthhb.supabase.co';
+const key='sb_publishable_1dlXQ8myPXKNObT-_JOpPA_hNlaI1FN';
+let items=[];
+let selected='';
+const menu=document.getElementById('menu');
+const search=document.getElementById('search');
+function render(){
+menu.replaceChildren();
+const list=items.filter(i=>
+(!selected||i.category===selected)&&
+i.name.includes(search.value.trim()));
+if(!list.length){
+menu.textContent='لا توجد أصناف';
+return;
+}
+for(const category of [...new Set(list.map(i=>i.category))]){
+const h=document.createElement('h2');
+h.textContent=category;
+menu.append(h);
+for(const i of list.filter(x=>x.category===category)){
+const card=document.createElement('div');
+card.className='item';
+if(i.image_url){
+const img=document.createElement('img');
+img.src=i.image_url;
+img.alt=i.name;
+img.loading='lazy';
+card.append(img);
+}
+const info=document.createElement('div');
+info.className='info';
+const name=document.createElement('strong');
+name.textContent=i.name;
+info.append(name);
+if(i.description){
+const p=document.createElement('p');
+p.textContent=i.description;
+info.append(p);
+}
+const price=document.createElement('span');
+price.className='price';
+price.textContent=i.price+' د.ل';
+card.append(info,price);
+menu.append(card);
+}
+}
+}
+async function load(){
+try{
+const response=await fetch(url+'/rest/v1/menu_items?select=*&available=eq.true&order=sort_order.asc',{
+headers:{apikey:key}
+});
+if(!response.ok)throw new Error('Connection failed');
+items=await response.json();
+const nav=document.getElementById('categories');
+for(const c of ['',...new Set(items.map(i=>i.category))]){
+const b=document.createElement('button');
+b.textContent=c||'الكل';
+b.onclick=()=>{selected=c;render()};
+nav.append(b);
+}
+render();
+}catch(e){
+menu.textContent='تعذر تحميل المنيو. يرجى المحاولة لاحقاً.';
+}
+}
+search.addEventListener('input',render);
+load();
+</script>
+</body>
+</html>
