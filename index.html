@@ -5,10 +5,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مطعم الشهد | المنيو الإلكتروني</title>
+<meta name="theme-color" content="#101010">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101010;color:#fff;font-family:Tahoma,Arial,sans-serif;padding-bottom:100px}
-header{text-align:center;padding:35px 15px;background:#191919;border-bottom:3px solid #d4af37}
+header{text-align:center;padding:25px 15px;background:#191919;border-bottom:3px solid #d4af37}
+.logo{width:220px;max-width:85%;height:auto;display:block;margin:0 auto 15px}
 h1{color:#d4af37;font-size:36px;margin:8px}
 h2{color:#d4af37}
 p{line-height:1.7}
@@ -38,13 +40,19 @@ main{max-width:1100px;margin:auto;padding:15px}
 .whatsapp{background:#187c43;width:100%;padding:17px}
 .close{background:#444}
 footer{text-align:center;color:#aaa;padding:25px;font-size:13px}
-@media(min-width:700px){.items{grid-template-columns:repeat(4,minmax(0,1fr))}.item img{height:190px}}
+#status{text-align:center;color:#d4af37;padding:10px;font-size:13px}
+[hidden]{display:none!important}
+button:disabled{opacity:.5;cursor:default}
+@media(min-width:700px){
+.items{grid-template-columns:repeat(4,minmax(0,1fr))}
+.item img{height:190px}
+}
 </style>
 </head>
 <body>
 
 <header>
-  <img src="file_0000000041908210939745d91b7f2308.png" alt="شعار مطعم الشهد" style="width:220px;max-width:85%;height:auto;display:block;margin:0 auto 15px;">
+<img class="logo" src="file_0000000041908210939745d91b7f2308.png" alt="شعار مطعم الشهد">
 <div style="color:#d4af37;font-size:13px">AL SHAHD RESTAURANT</div>
 <h1>مطعم الشهد</h1>
 <div class="subtitle">للمشويات والوجبات</div>
@@ -54,10 +62,9 @@ footer{text-align:center;color:#aaa;padding:25px;font-size:13px}
 <input id="search" placeholder="ابحث عن وجبتك المفضلة...">
 </div>
 </header>
-  
-  
 
 <nav id="categories"></nav>
+<div id="status">جاري الاتصال بالمطعم...</div>
 <main id="menu">جاري تحميل المنيو...</main>
 
 <footer>
@@ -94,17 +101,17 @@ footer{text-align:center;color:#aaa;padding:25px;font-size:13px}
 <button class="whatsapp" id="sendOrder">إرسال الطلب عبر واتساب</button>
 </section>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const db=supabase.createClient(
-'https://knimihkibvtgfugpthhb.supabase.co',
-'sb_publishable_1dlXQ8myPXKNObT-_JOpPA_hNlaI1FN'
-);
+const URL='https://knimihkibvtgfugpthhb.supabase.co/rest/v1/menu_items?select=*&available=eq.true&order=sort_order.asc,id.asc';
+const KEY='sb_publishable_1dlXQ8myPXKNObT-_JOpPA_hNlaI1FN';
+const CACHE='alshahd_menu_v2';
 
 const $=id=>document.getElementById(id);
 let items=[];
 let basket=new Map();
 let selected='الكل';
+let fresh=false;
+let loading=false;
 
 function money(n){
 return Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+' د.ل';
@@ -117,25 +124,89 @@ if(text!==undefined)e.textContent=text;
 return e;
 }
 
-async function load(){
+async function fetchMenu(){
+let lastError;
+for(let i=0;i<3;i++){
+const controller=new AbortController();
+const timer=setTimeout(()=>controller.abort(),8000);
 try{
-const {data,error}=await db.from('menu_items')
-.select('*')
-.eq('available',true)
-.order('sort_order',{ascending:true})
-.order('id',{ascending:true});
-if(error)throw error;
-items=data||[];
+const response=await fetch(URL,{
+headers:{apikey:KEY},
+signal:controller.signal,
+cache:'no-store'
+});
+if(!response.ok)throw new Error('Connection error');
+const data=await response.json();
+if(!Array.isArray(data))throw new Error('Invalid data');
+return data;
+}catch(e){
+lastError=e;
+}finally{
+clearTimeout(timer);
+}
+}
+throw lastError;
+}
+
+function restoreCache(){
+try{
+const saved=JSON.parse(localStorage.getItem(CACHE)||'null');
+if(saved&&Array.isArray(saved.items)&&Date.now()-saved.time<86400000){
+items=saved.items;
+$('status').textContent='جاري تحديث الأسعار والتوفر...';
 renderCategories();
 renderMenu();
+}
+}catch(e){}
+}
+
+async function load(){
+if(loading)return;
+loading=true;
+fresh=false;
+$('sendOrder').disabled=true;
+$('status').hidden=false;
+$('status').textContent='جاري تحديث المنيو...';
+
+try{
+items=await fetchMenu();
+fresh=true;
+
+try{
+localStorage.setItem(CACHE,JSON.stringify({
+items:items,time:Date.now()
+}));
+}catch(e){}
+
+if(!items.some(x=>x.category===selected))
+selected='الكل';
+
+renderCategories();
+renderMenu();
+$('status').hidden=true;
+$('sendOrder').disabled=false;
+
 }catch(e){
-$('menu').textContent='تعذر تحميل المنيو. يرجى تحديث الصفحة.';
+$('status').textContent='الاتصال ضعيف، يرجى إعادة المحاولة.';
+
+const retry=el('button','','إعادة التحميل');
+retry.onclick=load;
+$('status').append(document.createElement('br'),retry);
+
+if(!items.length){
+$('menu').textContent='تعذر تحميل المنيو مؤقتاً.';
+}else{
+$('menu').prepend(el('p','desc','نسخة مؤقتة، الأسعار والتوفر بانتظار التحديث.'));
+}
+}finally{
+loading=false;
 }
 }
 
 function renderCategories(){
 $('categories').replaceChildren();
 const cats=['الكل',...new Set(items.map(x=>x.category))];
+
 cats.forEach(c=>{
 const b=el('button',c===selected?'active':'',c);
 b.onclick=()=>{
@@ -151,6 +222,7 @@ function renderMenu(){
 const root=$('menu');
 root.replaceChildren();
 const q=$('search').value.trim().toLowerCase();
+
 const filtered=items.filter(x=>
 (selected==='الكل'||x.category===selected)&&
 String(x.name).toLowerCase().includes(q)
@@ -162,6 +234,7 @@ return;
 }
 
 const cats=[...new Set(filtered.map(x=>x.category))];
+
 cats.forEach(c=>{
 root.append(el('h2','',c));
 const grid=el('div','items');
@@ -174,6 +247,7 @@ const img=document.createElement('img');
 img.src=x.image_url;
 img.alt=x.name;
 img.loading='lazy';
+img.decoding='async';
 img.onerror=()=>img.remove();
 card.append(img);
 }
@@ -187,11 +261,19 @@ info.append(el('div','desc',x.description));
 info.append(el('div','price',money(x.price)));
 
 const b=el('button','add','+ إضافة للطلب');
+
 b.onclick=()=>{
+if(!fresh){
+alert('يرجى انتظار تحديث الأسعار والتوفر');
+return;
+}
 const old=basket.get(x.id);
 basket.set(x.id,{item:x,qty:old?old.qty+1:1});
 updateCart();
+b.textContent='تمت الإضافة ✓';
+setTimeout(()=>b.textContent='+ إضافة للطلب',700);
 };
+
 info.append(b);
 card.append(info);
 grid.append(card);
@@ -242,10 +324,12 @@ $('cartButton').textContent='السلة ('+count+') • '+money(total);
 }
 
 $('search').oninput=renderMenu;
+
 $('cartButton').onclick=()=>{
 $('cart').style.display='block';
 document.body.style.overflow='hidden';
 };
+
 $('closeCart').onclick=()=>{
 $('cart').style.display='none';
 document.body.style.overflow='';
@@ -255,7 +339,7 @@ $('delivery').onchange=()=>{
 $('address').hidden=$('delivery').value!=='توصيل';
 };
 
-$('sendOrder').onclick=()=>{
+$('sendOrder').onclick=async()=>{
 if(!basket.size)return alert('أضف أصنافاً إلى السلة أولاً');
 
 const name=$('customer').value.trim();
@@ -268,6 +352,37 @@ return alert('يرجى إدخال الاسم ورقم الهاتف');
 
 if(delivery==='توصيل'&&!address)
 return alert('يرجى كتابة عنوان التوصيل');
+
+const button=$('sendOrder');
+button.disabled=true;
+button.textContent='جاري تأكيد الأسعار...';
+
+try{
+const latest=await fetchMenu();
+let changed=false;
+
+basket.forEach(({item,qty},id)=>{
+const current=latest.find(x=>x.id===id);
+if(!current){
+basket.delete(id);
+changed=true;
+}else{
+if(Number(current.price)!==Number(item.price))
+changed=true;
+basket.set(id,{item:current,qty});
+}
+});
+
+items=latest;
+fresh=true;
+renderCategories();
+renderMenu();
+updateCart();
+
+if(changed){
+alert('تم تحديث الأسعار أو توفر بعض الأصناف. يرجى مراجعة السلة ثم إرسال الطلب.');
+return;
+}
 
 let total=0;
 let msg='طلب جديد - مطعم الشهد\n\n';
@@ -282,15 +397,28 @@ msg+='\nإجمالي الأصناف: '+money(total);
 msg+='\nالاسم: '+name;
 msg+='\nالهاتف: '+phone;
 msg+='\nنوع الطلب: '+delivery;
-if(delivery==='توصيل')msg+='\nالعنوان: '+address;
+
+if(delivery==='توصيل')
+msg+='\nالعنوان: '+address;
+
 msg+='\nملاحظات: '+$('notes').value;
 msg+='\nيرجى تأكيد الطلب والسعر النهائي.';
 
 window.location.href='https://wa.me/218934215292?text='+encodeURIComponent(msg);
+
+}catch(e){
+alert('الاتصال ضعيف. يرجى المحاولة مرة أخرى.');
+}finally{
+button.disabled=false;
+button.textContent='إرسال الطلب عبر واتساب';
+}
 };
 
-load();
+window.addEventListener('online',load);
+
+restoreCache();
 updateCart();
+load();
 </script>
 </body>
 </html>
